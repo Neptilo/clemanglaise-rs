@@ -27,7 +27,7 @@ function installQuizTagFilter({ container, fetchTags, onSelectionChange, labels 
                 label.append(checkbox, document.createTextNode(name));
                 options.appendChild(label);
             };
-            addOption(0, labels.untagged || 'Without any tags');
+            addOption(0, labels.untagged || t('Without any tags'));
             for (const tag of tags) addOption(tag.id, tag.name);
         })
         .catch(error => {

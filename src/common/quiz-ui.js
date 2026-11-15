@@ -44,8 +44,8 @@ async function submitQuizAnswer({
     state.correct = quizLogic.checkAnswer(input.value, expectedAnswer, language);
     if (messageElem) {
         messageElem.innerHTML = state.correct
-            ? '<b style="color:green;">Correct!</b>'
-            : '<b style="color:red;">Wrong!</b>';
+            ? `<b style="color:green;">${t("Correct!")}</b>`
+            : `<b style="color:red;">${t("Wrong!")}</b>`;
     }
 
     // One OK button at a time: the one next to the field goes away and the

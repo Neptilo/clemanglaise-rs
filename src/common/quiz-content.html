@@ -2,8 +2,8 @@
   id="back-to-menu"
   class="editor-icon-button editor-back-button"
   type="button"
-  title="Back to main menu"
-  aria-label="Back to main menu"
+  title="{{Back to main menu}}"
+  aria-label="{{Back to main menu}}"
   hidden
 >
   <img src="common/assets/icons/go-previous.png" alt="" />
@@ -12,16 +12,16 @@
   <a
     id="add-word-link"
     class="quiz-action-button"
-    title="Add a word"
-    aria-label="Add a word"
+    title="{{Add a word}}"
+    aria-label="{{Add a word}}"
     hidden
     ><img src="common/assets/icons/list-add.png" alt="" /></a
   ><button
     id="edit-current-word"
     class="quiz-action-button"
     type="button"
-    title="Edit current word"
-    aria-label="Edit current word"
+    title="{{Edit current word}}"
+    aria-label="{{Edit current word}}"
     hidden
   >
     <img src="common/assets/icons/accessories-text-editor.png" alt="" />
@@ -35,15 +35,8 @@
     aria-label="{{Filter by tags}}"
   ></div>
 </details>
-<p id="translation-instruction">
-  {{Translate: }}<b class="word"></b> {{into}}
-  <span id="target-language"></span>.
-</p>
-<p id="pronunciation-instruction" hidden>
-  <b class="word"></b> — {{Write the pronunciation of this}}
-  <span id="pronunciation-language"></span> {{word in}}
-  <span id="transcription-name"></span>.
-</p>
+<p id="translation-instruction">{{Translate: %(word)s into %(language)s.}}</p>
+<p id="pronunciation-instruction" hidden><b class="word"></b> — <span id="pronunciation-sentence">{{Write the pronunciation of this %(language)s word in %(transcription)s.}}</span></p>
 <p><em id="hint"></em></p>
 <div id="input-row">
   <input type="text" id="input" required />

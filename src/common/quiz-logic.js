@@ -84,31 +84,55 @@ function languageDisplayName(language) {
 const TRANSCRIPTION_NAMES = { ar: "ASCII", ja: "rōmaji", zh: "pinyin" };
 
 /**
+ * Fill a prompt template with its values.
+ *
+ * Each prompt is one translatable sentence carrying named placeholders, so a
+ * translator sees the whole sentence and controls where the values land. Only
+ * single-brace placeholders are substituted, which leaves the doubled braces the
+ * shared template replaces at load time untouched.
+ * @param {string} template - Text carrying `%(name)s` placeholders
+ * @param {Object} values - Replacement text per placeholder name
+ * @returns {string} The filled text
+ */
+function fillPrompt(template, values) {
+    return template.replace(/%\((\w+)\)s/g, (whole, name) =>
+        Object.prototype.hasOwnProperty.call(values, name) ? values[name] : whole
+    );
+}
+
+/**
+ * Fill the sentence of the pronunciation prompt.
+ *
+ * The word and its em-dash live in the template outside that sentence, since
+ * they read the same in every language, so only the sentence is replaced.
+ * @param {Object} values - Language name and transcription to substitute
+ * @param {Object} [root] - Element to search from, defaulting to the document
+ */
+function fillPronunciationSentence(values, root) {
+    const scope = root || document;
+    const sentence = scope.querySelector
+        ? scope.querySelector("#pronunciation-sentence")
+        : null;
+    if (!sentence) return;
+    sentence.dataset.template ??= sentence.textContent;
+    sentence.textContent = fillPrompt(sentence.dataset.template, values);
+}
+
+/**
  * Show the quiz prompt matching the language: the shared template carries the
  * translation prompt (visible) and the pronunciation prompt (hidden), and the
  * two swap when the target language asks for the pronunciation.
  *
- * Both prompts name their target language and the transcription expected, so
- * the player knows what is asked before answering.
+ * Both prompts name the word, its language and the transcription expected, so
+ * the player knows what is asked before answering. The pronunciation prompt
+ * holds the word and its em-dash outside the translatable sentence, so only
+ * `#pronunciation-sentence` is refilled.
  * @param {string} language - Target language code, e.g. "ar"
+ * @param {string} [word] - The word being asked about, left blank before a question loads
  */
-function applyLanguageInstruction(language) {
+function applyLanguageInstruction(language, word = "") {
     const languageName = languageDisplayName(language);
-    const targetLanguageElem = document.getElementById("target-language");
-    if (targetLanguageElem) targetLanguageElem.textContent = languageName;
-
-    if (getAnswerField(language) !== "pronunciation") return;
-
-    const pronunciationLanguageElem = document.getElementById(
-        "pronunciation-language"
-    );
-    if (pronunciationLanguageElem) {
-        pronunciationLanguageElem.textContent = languageName;
-    }
-    const transcriptionElem = document.getElementById("transcription-name");
-    if (transcriptionElem) {
-        transcriptionElem.textContent = TRANSCRIPTION_NAMES[language] ?? "";
-    }
+    const transcription = TRANSCRIPTION_NAMES[language] ?? "";
 
     const translationInstruction = document.getElementById(
         "translation-instruction"
@@ -116,6 +140,21 @@ function applyLanguageInstruction(language) {
     const pronunciationInstruction = document.getElementById(
         "pronunciation-instruction"
     );
+
+    if (translationInstruction) {
+        translationInstruction.dataset.template ??=
+            translationInstruction.textContent;
+        translationInstruction.textContent = fillPrompt(
+            translationInstruction.dataset.template,
+            { word, language: languageName }
+        );
+    }
+    fillPronunciationSentence({
+        language: languageName,
+        transcription,
+    });
+
+    if (getAnswerField(language) !== "pronunciation") return;
     if (translationInstruction) translationInstruction.hidden = true;
     if (pronunciationInstruction) pronunciationInstruction.hidden = false;
 }
@@ -246,6 +285,10 @@ function collectQuizElements() {
         pronunciationElem: document.getElementById("pronunciation"),
         hintElem: document.getElementById("hint"),
         expectedAnswerElem: document.getElementById("expected-answer"),
+        promptElems: [
+            document.getElementById("translation-instruction"),
+            document.getElementById("pronunciation-instruction"),
+        ],
     };
 }
 
@@ -278,6 +321,30 @@ function processQuestionResponse(wordData, elements) {
 
     // A line break is a new entry inside these fields, so it is rendered.
     const render = (value) => value.replace(/\r?\n/g, '<br/>')
+
+    // The prompts name the word being asked about, so they are refilled once the
+    // question is known. `textContent` keeps the word's script literal, and the
+    // word element itself is filled with the other word slots below.
+    const languageName = languageDisplayName(elements.language);
+    for (const instruction of elements.promptElems ?? []) {
+        if (!instruction) continue;
+        if (instruction.id === "translation-instruction") {
+            if (instruction.dataset.template) {
+                instruction.textContent = fillPrompt(
+                    instruction.dataset.template,
+                    { word, language: languageName }
+                );
+            }
+            continue;
+        }
+        fillPronunciationSentence(
+            {
+                language: languageName,
+                transcription: TRANSCRIPTION_NAMES[elements.language] ?? "",
+            },
+            instruction
+        );
+    }
 
     // Populate DOM elements
     if (elements.wordElems && elements.wordElems.length > 0) {

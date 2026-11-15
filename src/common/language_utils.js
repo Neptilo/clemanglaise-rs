@@ -1,21 +1,22 @@
-// Language code to display-name mapping, shared by every client.
-
+// Language code to display-name mapping, shared by every client. The names are
+// written as `t()` calls so the extraction finds them; `getLanguageName` is the
+// only reader.
 const LANGUAGE_NAMES = {
-  'en': 'English',
-  'fr': 'French',
-  'hr': 'Croatian',
-  'zh': 'Chinese',
-  'ja': 'Japanese',
-  'es': 'Spanish',
-  'de': 'German',
-  'ru': 'Russian',
-  'ca': 'Catalan',
-  'ar': 'Arabic',
-  'pt': 'Portuguese',
-  'tr': 'Turkish',
-  'pl': 'Polish',
-  'sl': 'Slovenian',
-  'it': 'Italian'
+  'en': t('English'),
+  'fr': t('French'),
+  'hr': t('Croatian'),
+  'zh': t('Chinese'),
+  'ja': t('Japanese'),
+  'es': t('Spanish'),
+  'de': t('German'),
+  'ru': t('Russian'),
+  'ca': t('Catalan'),
+  'ar': t('Arabic'),
+  'pt': t('Portuguese'),
+  'tr': t('Turkish'),
+  'pl': t('Polish'),
+  'sl': t('Slovenian'),
+  'it': t('Italian')
 };
 
 function getLanguageName(code) {

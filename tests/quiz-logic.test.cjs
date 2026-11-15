@@ -201,11 +201,17 @@ test("collectQuizElements maps every template id the response fills", () => {
             "hintElem",
             "meaningElem",
             "partOfSpeechElem",
+            "promptElems",
             "pronunciationElem",
             "wordElems",
         ]);
         assert.equal(elements.meaningElem.id, "meaning");
         assert.equal(elements.expectedAnswerElem.id, "expected-answer");
+        // The prompt sentences name the word, so the response refills them.
+        assert.deepEqual(
+            elements.promptElems.map((elem) => elem.id),
+            ["translation-instruction", "pronunciation-instruction"],
+        );
         // The word class is used by several elements on the page.
         assert.equal(elements.wordElems[0].className, "word");
     } finally {

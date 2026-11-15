@@ -12,6 +12,7 @@
  */
 function loadQuizModules(onReady) {
     const sources = [
+        "common/i18n.js",
         "common/language_utils.js",
         "common/text-utils.js",
         "common/quiz-logic.js",

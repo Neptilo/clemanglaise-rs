@@ -17,22 +17,6 @@ if (!Number.isInteger(listId) || listId <= 0) {
     loadWordManagerTemplate({
         templateUrl: "common/word-manager.html",
         mount: document.getElementById("word-manager-root"),
-        values: {
-            BACK_LABEL: "Back to quiz",
-            PAGE_TITLE: "Manage words",
-            WORDS_LABEL: "Words in this list",
-            ADD_WORD_LABEL: "Add a word",
-            WORD_LABEL: "Word",
-            PART_OF_SPEECH_LABEL: "Part of speech",
-            TRANSLATION_LABEL: "Translation",
-            PRONUNCIATION_LABEL: "Pronunciation",
-            COMMENT_LABEL: "Comment",
-            EXAMPLE_LABEL: "Example",
-            HINT_LABEL: "Hint",
-            TAGS_LABEL: "Tags",
-            SELECT_TAGS_LABEL: "Select tags",
-            SAVE_LABEL: "Add",
-        },
     })
         .then(() => {
             status = document.getElementById("status");
