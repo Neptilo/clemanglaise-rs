@@ -112,51 +112,34 @@ async function initQuiz() {
     });
     loadNewQuestion();
 
-    input.addEventListener('keypress', function (event) {
-        // If the user presses the "Enter" key on the keyboard
-        if (event.key === 'Enter') {
-            // Cancel the default action, if needed
-            event.preventDefault();
-            if (correctEntryElem.hasAttribute('hidden'))
-                validateQuestionButton.click();
-            else validateAnswerButton.click();
-        }
+    installQuizEnterKey({
+        input,
+        answerElem: correctEntryElem,
+        questionButton: validateQuestionButton,
+        answerButton: validateAnswerButton,
     });
 
-    validateQuestionButton.onclick = async () => {
-        quizState.correct = checkAnswer(
-            input.value,
-            correctAnswerElem.innerHTML,
-            dstCode,
-        );
-        message.innerHTML = quizState.correct
-            ? '<b style="color:green;">Correct!</b>'
-            : '<b style="color:red;">Wrong!</b>';
-
-        // One OK button at a time: the one next to the field goes away and the
-        // answer's own button takes over.
-        setAnswerVisible(true);
-
-        // set score without changing page
-        try {
-            await window.__TAURI__.core.invoke('submit_quiz_answer', {
-                correct: quizState.correct,
-                wordId: quizState.wordId,
-                remote: remote,
-            });
-        } catch (error) {
-            console.error('Error submitting answer:', error);
-        }
-    };
+    validateQuestionButton.onclick = () =>
+        submitQuizAnswer({
+            input,
+            state: quizState,
+            expectedAnswer: correctAnswerElem.innerHTML,
+            language: dstCode,
+            messageElem: message,
+            // set score without changing page
+            onScored: () =>
+                window.__TAURI__.core.invoke('submit_quiz_answer', {
+                    correct: quizState.correct,
+                    wordId: quizState.wordId,
+                    remote: remote,
+                }),
+        });
 
     validateAnswerButton.onclick = () => {
-        // clear everything
-        setAnswerVisible(false);
-        input.value = '';
-
-        // update list size depending on whether the last answer was correct
-        quizState.updateListSize();
-
-        loadNewQuestion();
+        moveToNextQuestion({
+            input,
+            state: quizState,
+            loadNext: loadNewQuestion,
+        });
     };
 }

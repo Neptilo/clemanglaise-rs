@@ -1,4 +1,4 @@
-/* Shared auth styles for neptilo and downstream mirrors. */
+/* Shared auth styles, consumed by every client mirroring this sheet. */
 :root {
   --auth-accent: #4caf50;
   --auth-accent-hover: #45a049;
