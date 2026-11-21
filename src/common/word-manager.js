@@ -13,6 +13,11 @@ window.clemanglaiseDefaultLabels = {
     BACK_LABEL: "Back to quiz",
     PAGE_TITLE: "Manage words",
     WORDS_LABEL: "Words in this list",
+    SEARCH_WORDS_LABEL: "Search a word, a translation or a pronunciation",
+    SEARCH_LABEL: "Search",
+    FILTER_BY_TAGS_LABEL: "Filter by tags",
+    NO_TAGS_LABEL: "Without any tags",
+    NO_MATCH_LABEL: "No word matches this search.",
     ADD_WORD_LABEL: "Add a word",
     WORD_LABEL: "Word",
     PART_OF_SPEECH_LABEL: "Part of speech",
@@ -90,19 +95,28 @@ window.loadWordManagerTemplate = async function ({
 };
 
 // A <details> dropdown stays open when the user clicks elsewhere on the page,
-// where it can then cover other controls. Close every open dropdown as soon as
-// the user clicks (or focuses) outside it.
+// or tabs away from it, where it can then cover other controls. Close it then.
+//
+// The close is deferred to the next task. `focusout` fires while a label is
+// still activating its checkbox, and closing the panel at that instant takes the
+// renderer down; running it afterwards leaves the activation to finish first.
 function closeDropdownsOnOutsideClick(root) {
     const closeAllOutside = (target) => {
-        for (const dropdown of root.querySelectorAll("details[open]")) {
-            if (!dropdown.contains(target)) dropdown.open = false;
-        }
+        setTimeout(() => {
+            for (const dropdown of root.querySelectorAll("details[open]")) {
+                if (!dropdown.contains(target)) dropdown.open = false;
+            }
+        }, 0);
     };
 
     root.addEventListener("pointerdown", (event) => {
         closeAllOutside(event.target);
     });
     root.addEventListener("focusout", (event) => {
+        // Clicking a label's text does not always move focus to its checkbox, so
+        // `relatedTarget` is null there: with no destination there is nothing to
+        // close against, and the click itself may still be choosing a tag.
+        if (!event.relatedTarget) return;
         closeAllOutside(event.relatedTarget);
     });
 }

@@ -23,7 +23,22 @@ if (!Number.isInteger(listId) || listId <= 0) {
             formSection = document.getElementById("word-form");
             form = document.getElementById("editor");
             bindEditor();
-            initialize();
+            // The word list belongs to search mode alone: an add or an edit is
+            // about one word, and a query behind the form would be work nobody
+            // asked for. The search needs the list id and its tags, so it starts
+            // once the list has been read, and reports its own failures in its
+            // own status line rather than the editor's.
+            initialize()
+                .then(() => {
+                    if (query.get("mode") !== "search") return;
+                    document.getElementById("word-search").hidden = false;
+                    return initializeSearch().catch((error) => {
+                        const searchStatus = document.getElementById("search-status");
+                        searchStatus.textContent = String(error);
+                        searchStatus.hidden = false;
+                    });
+                })
+                .catch(showError);
         })
         .catch(showError);
 
@@ -34,6 +49,9 @@ async function initialize() {
     document.getElementById("list-title").textContent = `Words — ${list.name}`;
     window.destinationLanguage = list.dst;
     await loadTags();
+    // Search mode opens on the word list alone: the form appears only once a
+    // row is chosen for editing.
+    if (query.get("mode") === "search") return;
     if (query.get("mode") === "add") {
         openEditor();
         return;
@@ -49,10 +67,50 @@ async function initialize() {
     }
     openEditor(word);
 }
-function decodeHtmlEntities(value) {
-    const decoder = document.createElement("textarea");
-    decoder.innerHTML = value || "";
-    return decoder.value;
+// The search result the user clicked opens in the editor, which is where a word
+// is changed: the list is a way in, not a second editing surface.
+async function initializeSearch() {
+    // The local list belongs to whoever runs the app; an online list is
+    // written only by its administrator, so other readers search it read-only.
+    const authSession = window.ClemAuth.getSharedAuthSession();
+    let canEdit = !remote;
+    const controller = installWordSearch({
+        searchBar: document.getElementById("word-search-input"),
+        submitButton: document.getElementById("word-search-button"),
+        status: document.getElementById("search-status"),
+        results: document.getElementById("word-search-results"),
+        tagOptions: document.getElementById("search-tag-options"),
+        search: (criteria) =>
+            invoke("search_words", {
+                listId,
+                text: criteria.text,
+                tagIds: criteria.tagIds,
+                untagged: criteria.untagged,
+                remote,
+            }),
+        onSelect: (word) => {
+            // The result is being changed: the list steps aside for the form,
+            // as the search view does when it hands a word over.
+            document.getElementById("word-search").hidden = true;
+            openEditor(word);
+        },
+        label: (key) => window.clemanglaiseDefaultLabels[key] ?? key,
+        canEdit: () => canEdit,
+    });
+    const applyAccess = (session) => {
+        canEdit =
+            !remote ||
+            (Boolean(session?.isLoggedIn) &&
+                session.username === "clemanglaise_admin");
+        // In search mode the form is opened from a row; losing write access
+        // closes it, since its submit would fail. Add and edit are left alone.
+        if (!canEdit && query.get("mode") === "search") formSection.hidden = true;
+        controller.refreshAccess();
+    };
+    applyAccess(await authSession.getStatus());
+    authSession.onChange(applyAccess);
+    controller.loadTags(tags);
+    controller.run();
 }
 
 function updateGenderRow() {
@@ -112,7 +170,15 @@ async function loadTags() {
     tags = await invoke("fetch_word_tags", { listId, remote });
     renderTags();
 }
+// In search mode the back button steps out of a word first, back to the list
+// it was opened from. One press from the list itself leaves the screen.
 function returnToQuiz() {
+    const searchBlock = document.getElementById("word-search");
+    if (searchBlock && searchBlock.hidden && !formSection.hidden) {
+        formSection.hidden = true;
+        searchBlock.hidden = false;
+        return;
+    }
     const referrer = new URL(document.referrer || window.location.href);
     if (referrer.pathname.endsWith("/quiz.html"))
         window.location.href = referrer.href;

@@ -47,6 +47,13 @@ async function initQuiz() {
     const addWordLink = document.getElementById('add-word-link');
     const editCurrentWordButton = document.getElementById('edit-current-word');
     addWordLink.href = `edit.html?${editorParams}&mode=add`;
+    // Searching changes nothing, so the link is offered to every reader; the
+    // word list itself decides whether its rows can be edited.
+    // The template ships it hidden: a click before its target is set would
+    // go nowhere.
+    const searchWordsLink = document.getElementById('search-words-link');
+    searchWordsLink.href = `edit.html?${editorParams}&mode=search`;
+    searchWordsLink.hidden = false;
     addWordLink.title = 'Add a word';
     addWordLink.setAttribute('aria-label', 'Add a word');
     const authSession = window.ClemAuth.getSharedAuthSession();

@@ -4,6 +4,246 @@
   padding: 1rem;
 }
 
+/* The search block: a bar, a tag filter and a results table. Sizing is owned
+   here rather than inherited, because the editor's form rules (a full-width
+   submit button, inputs stretched to their column) do not apply to a results
+   list and would squeeze it. */
+#word-search {
+  margin-bottom: 1.5rem;
+}
+
+.word-search-bar {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.word-search-bar input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  background: var(--input-bg);
+  color: var(--input-text);
+  border: 1px solid var(--input-border);
+  border-radius: 4px;
+}
+
+#word-search .word-search-submit {
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: auto;
+  min-width: 2.9rem;
+  min-height: 2.9rem;
+  padding: 0.4rem;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--button-secondary-bg);
+  color: var(--button-secondary-text);
+  cursor: pointer;
+}
+
+#word-search .word-search-submit img {
+  display: block;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+#word-search .word-search-submit:hover {
+  background: var(--button-secondary-hover);
+}
+
+#word-search .word-search-submit:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* The filter sits on its own line and takes the width it needs, so a long tag
+   name is readable instead of being clipped to the summary's own text. */
+#search-tags {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 32rem;
+  margin: 0.6rem 0 0;
+  color: var(--input-text);
+}
+
+#search-tags summary {
+  padding: 0.55rem 0.75rem;
+  cursor: pointer;
+  border: 1px solid var(--input-border);
+  border-radius: 4px;
+  background: var(--input-bg);
+  list-style-position: inside;
+}
+
+#search-tags[open] summary {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+#search-tag-options {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 16rem;
+  overflow-y: auto;
+  padding: 0.35rem 0;
+  border: 1px solid var(--input-border);
+  border-top: 0;
+  border-radius: 0 0 4px 4px;
+  background: var(--bg-color);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.22);
+}
+
+#search-tag-options .tag-filter-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  cursor: pointer;
+  /* A long tag name wraps rather than being cut off. */
+  overflow-wrap: anywhere;
+}
+
+#search-tag-options .tag-filter-option input {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: auto;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+#search-tag-options .tag-filter-option:hover {
+  background: var(--input-bg);
+}
+
+#search-status {
+  margin: 0.6rem 0 0;
+  color: var(--text-secondary);
+}
+
+/* A results table is wide; it scrolls inside its own box rather than pushing
+   the page sideways. */
+.word-search-table-wrapper {
+  margin-top: 0.75rem;
+  overflow-x: auto;
+}
+
+#word-search-results {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95em;
+  table-layout: auto;
+}
+
+#word-search-results th,
+#word-search-results td {
+  padding: 0.45rem 0.7rem;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+/* The free-text columns wrap instead of widening the table: a long comment or
+   example would otherwise push the last columns out of the window, and the only
+   way to read a tag would be the horizontal scrollbar. */
+#word-search-results td:nth-child(2),
+#word-search-results td:nth-child(3),
+#word-search-results td:nth-child(5),
+#word-search-results td:nth-child(6),
+#word-search-results td:nth-child(7),
+#word-search-results td:nth-child(8),
+#word-search-results td:nth-child(9) {
+  overflow-wrap: anywhere;
+}
+
+#word-search-results thead th {
+  color: var(--text-secondary);
+  font-weight: normal;
+  white-space: nowrap;
+  border-bottom-width: 2px;
+}
+
+/* The word is what a reader scans for, so it is the only bold cell, and it
+   does not wrap away from its own row. */
+#word-search-results tbody th {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Nine columns do not fit a narrow window, and a horizontal scrollbar makes the
+   last ones unreadable. Below that width the three long free-text columns step
+   out: the list is there to find a word, and the editor shows those fields in
+   full once a row is opened. */
+@media (max-width: 900px) {
+  #word-search-results th:nth-child(6),
+  #word-search-results td:nth-child(6),
+  #word-search-results th:nth-child(7),
+  #word-search-results td:nth-child(7),
+  #word-search-results th:nth-child(8),
+  #word-search-results td:nth-child(8) {
+    display: none;
+  }
+
+  #word-search-results th,
+  #word-search-results td {
+    padding: 0.4rem 0.45rem;
+  }
+}
+
+/* The first column holds one icon button per row, sized like the shared icon
+   buttons so a row stays scannable. */
+.word-search-open {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--button-secondary-bg);
+  cursor: pointer;
+}
+
+.word-search-open img {
+  display: block;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.word-search-open:hover {
+  background: var(--button-secondary-hover);
+}
+
+.word-search-open:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .word-manager form {
   display: grid;
   grid-template-columns: minmax(9rem, 1fr) minmax(0, 2fr);

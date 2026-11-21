@@ -158,8 +158,9 @@ async fn fetch_quiz_question(
     })
 }
 
-/// One nullable text column of a local word row as an owned string.
-fn local_field(row: &rusqlite::Row, index: usize) -> Result<String, String> {
+/// One nullable text column of a local word row as an owned string. Shared with
+/// the word-search and word-read queries, which decode the same row.
+pub(crate) fn local_field(row: &rusqlite::Row, index: usize) -> Result<String, String> {
     row.get::<_, Option<String>>(index)
         .map(|value| value.unwrap_or_default())
         .map_err(|e| format!("Error reading local word field: {e}"))
@@ -214,6 +215,7 @@ pub fn run() {
             fetch_vocab_tests,
             words::fetch_word,
             words::fetch_word_tags,
+            words::search_words,
             words::save_word,
             fetch_remote_quiz_tags,
             fetch_quiz_tags,

@@ -1,7 +1,7 @@
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 
-use crate::{auth, DATABASE_FILE};
+use crate::{auth, local_field, DATABASE_FILE};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Word {
@@ -15,6 +15,10 @@ pub struct Word {
     pub example: String,
     pub hint: String,
     pub tag_ids: Vec<i32>,
+    /// The same tags by name, so a result row can print them without a lookup
+    /// per word. Absent from the single-word reads, which show ids only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<WordTag>,
 }
 #[derive(Debug, Serialize, Deserialize)]
 pub struct WordTag {
@@ -96,15 +100,156 @@ pub async fn fetch_word(list_id: i32, word_id: i32, remote: bool) -> Result<Word
             .map_err(|e| e.to_string())?
             .unwrap_or_default(),
         tag_ids: Vec::new(),
+        tags: Vec::new(),
     };
-    word.tag_ids = conn
-        .prepare("SELECT tag_id FROM words_tags WHERE word_id=?1")
+    word.tag_ids = local_tag_ids(&conn, word_id)?;
+    Ok(word)
+}
+
+/// The tag ids of one word, read from a local database in a single query. The
+/// single-word read and the search decode the same rows, so they read them the
+/// same way.
+fn local_tag_ids(conn: &Connection, word_id: i32) -> Result<Vec<i32>, String> {
+    conn.prepare("SELECT tag_id FROM words_tags WHERE word_id=?1")
         .map_err(|e| e.to_string())?
         .query_map([word_id], |r| r.get(0))
         .map_err(|e| e.to_string())?
         .collect::<rusqlite::Result<Vec<i32>>>()
+        .map_err(|e| e.to_string())
+}
+
+/// The words of one list whose word, meaning or pronunciation contains `text`,
+/// optionally narrowed to a tag selection. An empty `text` lists every word.
+#[tauri::command]
+pub async fn search_words(
+    list_id: i32,
+    text: String,
+    tag_ids: Vec<i32>,
+    untagged: bool,
+    remote: bool,
+) -> Result<Vec<Word>, String> {
+    if remote {
+        let body = remote_get(
+            "search_words.php",
+            &[
+                ("list_id", list_id.to_string()),
+                ("string", text),
+                ("tag_ids", joined_tag_ids(&tag_ids)),
+                ("untagged", untagged.to_string()),
+            ],
+        )
+        .await?;
+        return parse_remote_words(&body, list_id);
+    }
+
+    let conn = Connection::open(DATABASE_FILE).map_err(|e| e.to_string())?;
+    search_local(&conn, list_id, &text, &tag_ids, untagged)
+}
+
+/// Read the matching words of one list from a local database. Separated from the
+/// command so it can run against any connection, including a throwaway one.
+fn search_local(
+    conn: &Connection,
+    list_id: i32,
+    text: &str,
+    tag_ids: &[i32],
+    untagged: bool,
+) -> Result<Vec<Word>, String> {
+    let untagged_cond = "NOT EXISTS (SELECT 1 FROM words_tags WHERE word_id = words.id)";
+    let selected = tag_ids.iter().copied().filter(|id| *id > 0).collect::<Vec<_>>();
+    let tags_cond = if selected.is_empty() {
+        if untagged { untagged_cond.to_string() } else { "1".to_string() }
+    } else {
+        let placeholders = selected.iter().map(|_| "?").collect::<Vec<_>>().join(",");
+        let tagged = format!(
+            "EXISTS (SELECT 1 FROM words_tags WHERE word_id = words.id AND tag_id IN ({placeholders}))"
+        );
+        // The tag rows of a word are many, so each condition is an EXISTS
+        // rather than a join: a join answers the word once per matching tag.
+        if untagged { format!("({tagged} OR {untagged_cond})") } else { tagged }
+    };
+    // A list can hold far more words than a screen renders, so the answer is
+    // capped rather than merely ordered.
+    let sql = format!(
+        "SELECT id, word, meaning, nature, pronunciation, comment, example, hint \
+         FROM words WHERE list_id = ?1 AND (word LIKE ?2 OR meaning LIKE ?2 OR pronunciation LIKE ?2) \
+         AND {tags_cond} ORDER BY word LIMIT 500"
+    );
+    let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
+    let pattern = format!("%{text}%");
+    let mut query_params = vec![
+        rusqlite::types::Value::Integer(list_id.into()),
+        rusqlite::types::Value::Text(pattern),
+    ];
+    query_params.extend(
+        selected
+            .iter()
+            .map(|id| rusqlite::types::Value::Integer((*id).into())),
+    );
+    let mut rows = stmt
+        .query(rusqlite::params_from_iter(query_params))
         .map_err(|e| e.to_string())?;
-    Ok(word)
+
+    let mut words = Vec::new();
+    while let Some(row) = rows.next().map_err(|e| e.to_string())? {
+        let id = row.get::<_, i32>(0).map_err(|e| e.to_string())?;
+        words.push(Word {
+            id,
+            list_id,
+            word: local_field(&row, 1)?,
+            meaning: local_field(&row, 2)?,
+            nature: local_field(&row, 3)?,
+            pronunciation: local_field(&row, 4)?,
+            comment: local_field(&row, 5)?,
+            example: local_field(&row, 6)?,
+            hint: local_field(&row, 7)?,
+            tag_ids: Vec::new(),
+            tags: Vec::new(),
+        });
+    }
+    drop(rows);
+    drop(stmt);
+
+    for word in &mut words {
+        word.tag_ids = local_tag_ids(conn, word.id)?;
+        word.tags = local_tag_names(conn, &word.tag_ids)?;
+    }
+    Ok(words)
+}
+
+/// The tags of one word as `{id, name}` pairs, for a screen that prints them
+/// rather than only editing them.
+fn local_tag_names(conn: &Connection, tag_ids: &[i32]) -> Result<Vec<WordTag>, String> {
+    let mut tags = Vec::new();
+    for id in tag_ids {
+        if let Ok(name) = conn.query_row("SELECT name FROM tags WHERE id=?1", [id], |r| r.get(0)) {
+            tags.push(WordTag { id: *id, name });
+        }
+    }
+    tags.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(tags)
+}
+
+fn joined_tag_ids(tag_ids: &[i32]) -> String {
+    tag_ids
+        .iter()
+        .map(i32::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// Decode the search endpoint's array of word records, which omits `list_id`
+/// for the same reason `get_word.php` does: the request already scoped them.
+fn parse_remote_words(body: &str, list_id: i32) -> Result<Vec<Word>, String> {
+    let mut values: Vec<serde_json::Value> =
+        serde_json::from_str(body).map_err(|e| format!("Invalid search response: {e}"))?;
+    for value in &mut values {
+        if let Some(object) = value.as_object_mut() {
+            object.insert("list_id".into(), serde_json::Value::from(list_id));
+        }
+    }
+    serde_json::from_value(serde_json::Value::Array(values))
+        .map_err(|e| format!("Invalid search response: {e}"))
 }
 
 #[tauri::command]
@@ -271,7 +416,81 @@ async fn remote_get(endpoint: &str, params: &[(&str, String)]) -> Result<String,
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_remote_word, parse_tags};
+    use super::{parse_remote_word, parse_remote_words, parse_tags, search_local};
+    use rusqlite::Connection;
+
+    /// The two tables the search reads, with the nullable text columns a legacy
+    /// row can carry.
+    fn search_fixture() -> Connection {
+        let conn = Connection::open_in_memory().expect("in-memory database");
+        conn.execute_batch(
+            "CREATE TABLE words (id INTEGER PRIMARY KEY, list_id INTEGER NOT NULL,
+                 word TEXT, meaning TEXT, nature TEXT, pronunciation TEXT,
+                 comment TEXT, example TEXT, hint TEXT);
+             CREATE TABLE words_tags (word_id INTEGER NOT NULL, tag_id INTEGER NOT NULL);
+             INSERT INTO words VALUES (1, 4, 'chat', 'cat', 'n', 'sha', NULL, NULL, NULL);
+             INSERT INTO words VALUES (2, 4, 'chien', 'dog', 'n', '', '', '', '');
+             INSERT INTO words VALUES (3, 4, 'chatoyer', 'to shimmer', 'v', '', '', '', '');
+             INSERT INTO words VALUES (5, 7, 'chat', 'cat', 'n', '', '', '', '');
+             INSERT INTO words_tags VALUES (1, 2);
+             INSERT INTO words_tags VALUES (1, 3);
+             INSERT INTO words_tags VALUES (3, 3);",
+        )
+        .expect("fixture schema");
+        conn
+    }
+
+    #[test]
+    fn search_words_response_carries_every_record_with_the_requested_list() {
+        let body = r#"[{"id":1,"word":"chat","meaning":"cat","nature":"n","pronunciation":"sha","comment":"","example":"","hint":"","tag_ids":[2]},
+                       {"id":3,"word":"chatoyer","meaning":"to shimmer","nature":"v","pronunciation":"","comment":"","example":"","hint":"","tag_ids":[]}]"#;
+        let words = parse_remote_words(body, 4).expect("valid search response");
+        assert_eq!(words.len(), 2);
+        assert_eq!(words[0].list_id, 4);
+        assert_eq!(words[1].word, "chatoyer");
+        assert_eq!(words[0].tag_ids, vec![2]);
+    }
+
+    #[test]
+    fn a_text_found_only_in_the_translation_still_matches_the_word() {
+        let conn = search_fixture();
+        // "dog" appears in the meaning column alone: a search that only read the
+        // word column would answer nothing.
+        let words = search_local(&conn, 4, "dog", &[], false).expect("search runs");
+        assert_eq!(words.len(), 1);
+        assert_eq!(words[0].word, "chien");
+    }
+
+    #[test]
+    fn a_search_stays_inside_the_list_it_names() {
+        let conn = search_fixture();
+        let words = search_local(&conn, 4, "chat", &[], false).expect("search runs");
+        let words: Vec<_> = words.into_iter().map(|word| word.word).collect();
+        assert_eq!(words, vec!["chat", "chatoyer"]);
+    }
+
+    #[test]
+    fn a_word_carrying_several_selected_tags_is_answered_once() {
+        let conn = search_fixture();
+        // Word 1 carries tags 2 and 3, and word 3 carries tag 3. Both are
+        // selected, so word 1 matches on two tag rows: a join would answer it
+        // twice and the list would show the same word on two rows.
+        let words = search_local(&conn, 4, "chat", &[2, 3], false).expect("search runs");
+        assert_eq!(words.iter().filter(|word| word.id == 1).count(), 1);
+        assert_eq!(words.len(), 2);
+    }
+
+    #[test]
+    fn a_tag_selection_excludes_the_untagged_words_unless_asked_for_them() {
+        let conn = search_fixture();
+        let tagged_only = search_local(&conn, 4, "", &[2], false).expect("search runs");
+        assert_eq!(tagged_only.len(), 1);
+
+        // Word 2 is the only word of the list carrying no tag at all, so the
+        // flag is the only way it comes back beside the tagged one.
+        let with_untagged = search_local(&conn, 4, "", &[2], true).expect("search runs");
+        assert_eq!(with_untagged.len(), 2);
+    }
 
     #[test]
     fn remote_word_response_without_list_id_is_completed() {
