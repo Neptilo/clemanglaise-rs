@@ -3,6 +3,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{auth, local_field, DATABASE_FILE};
 
+/// The most word rows one search answers. The other endpoint caps its query at
+/// the same number, since a screen renders every row it receives.
+const SEARCH_RESULTS_LIMIT: u32 = 16;
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Word {
     pub id: i32,
@@ -169,11 +173,11 @@ fn search_local(
         if untagged { format!("({tagged} OR {untagged_cond})") } else { tagged }
     };
     // A list can hold far more words than a screen renders, so the answer is
-    // capped rather than merely ordered.
+    // capped by the shared cap every screen carries rather than merely ordered.
     let sql = format!(
         "SELECT id, word, meaning, nature, pronunciation, comment, example, hint \
          FROM words WHERE list_id = ?1 AND (word LIKE ?2 OR meaning LIKE ?2 OR pronunciation LIKE ?2) \
-         AND {tags_cond} ORDER BY word LIMIT 500"
+         AND {tags_cond} ORDER BY word LIMIT {SEARCH_RESULTS_LIMIT}"
     );
     let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
     let pattern = format!("%{text}%");
@@ -416,7 +420,9 @@ async fn remote_get(endpoint: &str, params: &[(&str, String)]) -> Result<String,
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_remote_word, parse_remote_words, parse_tags, search_local};
+    use super::{
+        parse_remote_word, parse_remote_words, parse_tags, search_local, SEARCH_RESULTS_LIMIT,
+    };
     use rusqlite::Connection;
 
     /// The two tables the search reads, with the nullable text columns a legacy
@@ -459,6 +465,24 @@ mod tests {
         let words = search_local(&conn, 4, "dog", &[], false).expect("search runs");
         assert_eq!(words.len(), 1);
         assert_eq!(words[0].word, "chien");
+    }
+
+    #[test]
+    fn a_search_answers_no_more_rows_than_the_screen_shows() {
+        let conn = search_fixture();
+        // A broad search of a real list matches thousands of words, and the
+        // client renders every row it is sent: the answer is capped, so a
+        // screen cannot be handed more than it can show.
+        for id in 100..140 {
+            conn.execute(
+                "INSERT INTO words (id, list_id, word, meaning, nature, pronunciation, \
+                 comment, example, hint) VALUES (?1, 4, ?2, '', 'n', '', '', '', '')",
+                rusqlite::params![id, format!("chat{id}")],
+            )
+            .expect("fixture row");
+        }
+        let words = search_local(&conn, 4, "chat", &[], false).expect("search runs");
+        assert_eq!(words.len(), SEARCH_RESULTS_LIMIT as usize);
     }
 
     #[test]

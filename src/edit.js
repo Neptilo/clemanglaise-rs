@@ -110,7 +110,6 @@ async function initializeSearch() {
     applyAccess(await authSession.getStatus());
     authSession.onChange(applyAccess);
     controller.loadTags(tags);
-    controller.run();
 }
 
 function updateGenderRow() {

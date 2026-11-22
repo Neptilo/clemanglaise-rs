@@ -7,9 +7,11 @@
  * this module owns is the behaviour both runtimes must share — when a search
  * runs, what a result shows, and where a click goes.
  *
- * A search is issued when the user asks for it, never per keystroke: each one
- * reads every matching word of the list, so typing "chat" would otherwise issue
- * four reads and paint their answers out of order.
+ * A search is issued when the user asks for it, never per keystroke and never
+ * on open: each one reads every matching word of the list, so typing "chat"
+ * would otherwise issue four reads and paint their answers out of order, and
+ * mounting the screen would run one the reader never asked for. The search
+ * icon and Enter are the only triggers.
  */
 
 /**
@@ -89,6 +91,10 @@ function installWordSearch({
     let lastRequest = 0;
     let selectedTags = [];
     let lastWords = [];
+    // Whether a search has answered at all. Until one has, the table is empty
+    // because nobody asked, which is not the same screen as a search that
+    // matched nothing.
+    let answered = false;
 
     // A reader without write access may still search, so the edit column is
     // dropped rather than the table. The header cell goes with it, or the
@@ -116,9 +122,11 @@ function installWordSearch({
         const editable = applyEditColumn();
         const body = results.tBodies[0];
         body.replaceChildren();
-        // An empty answer is reported in the status line, which leaves the
-        // table's header as the only thing on screen.
-        report(words.length ? "" : emptyLabel);
+        // No answer is reported in the status line, which leaves the table's
+        // header as the only thing on screen. Before the first search the table
+        // is empty because nobody asked, so the line stays silent: "no word
+        // matches" is a verdict on a question that was never put.
+        report(answered && !words.length ? emptyLabel : "");
         for (const word of words) {
             const row = document.createElement("tr");
 
@@ -169,6 +177,7 @@ function installWordSearch({
             });
             // A slower earlier answer must not paint over a newer one.
             if (request !== lastRequest) return;
+            answered = true;
             render(words);
         } catch (error) {
             if (request !== lastRequest) return;
@@ -195,7 +204,10 @@ function installWordSearch({
                     tagOptions.querySelectorAll("input:checked"),
                     (input) => Number(input.value),
                 );
-                run();
+                // The selection is applied by the next search, not by the click
+                // that made it: a filter is something the reader sets up before
+                // asking, and searching per checkbox would spend a query on a
+                // choice they are still making.
             });
             option.append(checkbox, document.createTextNode(name));
             tagOptions.append(option);

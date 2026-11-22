@@ -177,7 +177,7 @@ test("clicking a result hands back the whole record so it can be edited", async 
 
 test("the tags dropdown sends the untagged words as a flag, never as a tag id", async () => {
     const criteria = [];
-    const { tagOptions, controller } = mount({
+    const { tagOptions, submitButton, controller } = mount({
         search: async (asked) => {
             criteria.push(asked);
             return [];
@@ -193,12 +193,69 @@ test("the tags dropdown sends the untagged words as a flag, never as a tag id", 
             { value: "2", checked: true },
         ];
         tagOptions.children[0].children[0].listeners.change();
+        // Ticking alone no longer searches: the selection travels with the
+        // search the button asks for.
+        submitButton.click();
+        await new Promise((resolve) => setImmediate(resolve));
 
         assert.deepEqual(criteria.pop(), {
             text: "",
             tagIds: [2],
             untagged: true,
         });
+    } finally {
+        delete global.document;
+    }
+});
+
+test("opening the screen runs no query and claims no result", async () => {
+    const asked = [];
+    let editable = false;
+    const { status, results, controller } = mount({
+        search: async (criteria) => {
+            asked.push(criteria);
+            return [];
+        },
+    });
+    try {
+        // The editor applies the login state as soon as it knows it, which
+        // redraws the rows the screen already holds. Opening a search screen
+        // shows no answer at all, so that redraw must neither ask the endpoint
+        // nor print "no word matches": nobody has searched yet, and the empty
+        // table is not a verdict.
+        controller.loadTags([{ id: 2, name: "Nouns" }]);
+        controller.refreshAccess();
+        assert.equal(asked.length, 0);
+        assert.equal(status.textContent, "");
+
+        // A real search that matches nothing does say so.
+        await controller.run();
+        assert.equal(status.textContent, "No word matches this search.");
+    } finally {
+        delete global.document;
+    }
+});
+
+test("ticking a tag filter does not search until the button asks", async () => {
+    const asked = [];
+    const { tagOptions, submitButton, controller } = mount({
+        search: async (criteria) => {
+            asked.push(criteria);
+            return [];
+        },
+    });
+    try {
+        controller.loadTags([{ id: 2, name: "Nouns" }]);
+        tagOptions.queries = [{ value: "2", checked: true }];
+        tagOptions.children[1].children[0].listeners.change();
+        // A filter is set up before asking: searching on the click would spend a
+        // query on a selection the reader is still making, and would run one on
+        // a screen they only just opened.
+        assert.equal(asked.length, 0);
+
+        submitButton.click();
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.deepEqual(asked, [{ text: "", tagIds: [2], untagged: false }]);
     } finally {
         delete global.document;
     }
