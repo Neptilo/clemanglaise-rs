@@ -40,8 +40,10 @@ async function initQuiz() {
     // that enables it, because the main menu belongs to this navigation.
     const backToMenuButton = document.getElementById('back-to-menu');
     backToMenuButton.hidden = false;
+    // The menu opens on the online lists, so the mode has to travel with the
+    // reader, or an offline quiz drops them into words they were not using.
     backToMenuButton.addEventListener('click', () => {
-        window.location.href = 'index.html';
+        window.location.href = `index.html?remote=${remote}`;
     });
 
     const addWordLink = document.getElementById('add-word-link');

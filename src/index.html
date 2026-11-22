@@ -41,6 +41,10 @@
     }
 
     const modeSwitch = document.getElementById('mode-switch');
+    // A screen handing the reader back states the lists it was working in; the
+    // menu alone cannot tell where the reader came from.
+    const requestedMode = new URLSearchParams(window.location.search).get('remote');
+    if (requestedMode !== null) modeSwitch.checked = requestedMode !== 'false';
     modeSwitch.addEventListener('change',
         () => fetchVocabTests(modeSwitch.checked));
     window.onload = () => fetchVocabTests(modeSwitch.checked);
