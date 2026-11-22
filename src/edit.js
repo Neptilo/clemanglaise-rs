@@ -7,6 +7,9 @@ let formSection = document.getElementById("word-form");
 let form = document.getElementById("editor");
 let currentWordId = null;
 let tags = [];
+// The screen's mode decides what Back undoes. It is read once: the query
+// string never changes under a running page.
+const mode = query.get("mode");
 // Languages whose nouns carry a gender; the gender row is meaningless otherwise.
 const GENDERED_LANGUAGES = ["de", "hr", "ru", "ar", "ca", "es", "fr"];
 
@@ -30,7 +33,7 @@ if (!Number.isInteger(listId) || listId <= 0) {
             // own status line rather than the editor's.
             initialize()
                 .then(() => {
-                    if (query.get("mode") !== "search") return;
+                    if (mode !== "search") return;
                     document.getElementById("word-search").hidden = false;
                     return initializeSearch().catch((error) => {
                         const searchStatus = document.getElementById("search-status");
@@ -51,8 +54,8 @@ async function initialize() {
     await loadTags();
     // Search mode opens on the word list alone: the form appears only once a
     // row is chosen for editing.
-    if (query.get("mode") === "search") return;
-    if (query.get("mode") === "add") {
+    if (mode === "search") return;
+    if (mode === "add") {
         openEditor();
         return;
     }
@@ -104,7 +107,7 @@ async function initializeSearch() {
                 session.username === "clemanglaise_admin");
         // In search mode the form is opened from a row; losing write access
         // closes it, since its submit would fail. Add and edit are left alone.
-        if (!canEdit && query.get("mode") === "search") formSection.hidden = true;
+        if (!canEdit && mode === "search") formSection.hidden = true;
         controller.refreshAccess();
     };
     applyAccess(await authSession.getStatus());
@@ -169,13 +172,15 @@ async function loadTags() {
     tags = await invoke("fetch_word_tags", { listId, remote });
     renderTags();
 }
-// In search mode the back button steps out of a word first, back to the list
-// it was opened from. One press from the list itself leaves the screen.
+// Back undoes the last step of the screen, and only search mode has one: it
+// opened a word from the list, so Back returns to the list. An add or an edit
+// was reached straight from the quiz, and revealing a list nobody unfurled
+// would hand the reader an empty search view instead of the quiz they came
+// from.
 function returnToQuiz() {
-    const searchBlock = document.getElementById("word-search");
-    if (searchBlock && searchBlock.hidden && !formSection.hidden) {
+    if (mode === "search" && !formSection.hidden) {
         formSection.hidden = true;
-        searchBlock.hidden = false;
+        document.getElementById("word-search").hidden = false;
         return;
     }
     const referrer = new URL(document.referrer || window.location.href);
