@@ -236,6 +236,20 @@ test("opening the screen runs no query and claims no result", async () => {
     }
 });
 
+test("a search that matches nothing hides the table instead of an empty header", async () => {
+    const { results, controller } = mount({
+        search: async () => [],
+    });
+    try {
+        // Nine column titles over no row read as a result that failed to load:
+        // the message says what happened, and the table has nothing to say.
+        await controller.run();
+        assert.equal(results.hidden, true);
+    } finally {
+        delete global.document;
+    }
+});
+
 test("ticking a tag filter does not search until the button asks", async () => {
     const asked = [];
     const { tagOptions, submitButton, controller } = mount({

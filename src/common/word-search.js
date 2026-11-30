@@ -122,11 +122,14 @@ function installWordSearch({
         const editable = applyEditColumn();
         const body = results.tBodies[0];
         body.replaceChildren();
-        // No answer is reported in the status line, which leaves the table's
-        // header as the only thing on screen. Before the first search the table
-        // is empty because nobody asked, so the line stays silent: "no word
-        // matches" is a verdict on a question that was never put.
+        // An answer that matched nothing is a sentence, not a table: the header
+        // of nine columns over no row reads as a result that failed to load, so
+        // the table steps aside and the status line speaks instead. Before the
+        // first search the list is empty because nobody asked, which is not a
+        // verdict either: both stay silent then, and "no word matches" is only
+        // printed once a question has actually been put.
         report(answered && !words.length ? emptyLabel : "");
+        results.hidden = !words.length;
         for (const word of words) {
             const row = document.createElement("tr");
 
@@ -182,6 +185,7 @@ function installWordSearch({
         } catch (error) {
             if (request !== lastRequest) return;
             results.tBodies[0].replaceChildren();
+            results.hidden = true;
             report(String(error.message || error));
         }
     };

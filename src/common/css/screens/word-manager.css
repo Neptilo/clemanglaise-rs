@@ -133,14 +133,16 @@
 }
 
 /* A results table is wide; it scrolls inside its own box rather than pushing
-   the page sideways. */
+   the page sideways. The gap above it belongs to the table, not to the wrapper:
+   a search that matches nothing hides the table, and the wrapper would keep an
+   empty band between the message and the rest of the screen. */
 .word-search-table-wrapper {
-  margin-top: 0.75rem;
   overflow-x: auto;
 }
 
 #word-search-results {
   width: 100%;
+  margin-top: 0.75rem;
   border-collapse: collapse;
   font-size: 0.95em;
   table-layout: auto;
