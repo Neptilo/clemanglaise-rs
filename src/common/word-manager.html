@@ -20,6 +20,14 @@
         aria-label="{{SEARCH_WORDS_LABEL}}"
         placeholder="{{SEARCH_WORDS_LABEL}}"
       />
+      <details id="search-tags">
+        <summary>{{FILTER_BY_TAGS_LABEL}}</summary>
+        <div
+          id="search-tag-options"
+          role="group"
+          aria-label="{{FILTER_BY_TAGS_LABEL}}"
+        ></div>
+      </details>
       <button
         type="button"
         id="word-search-button"
@@ -30,15 +38,6 @@
         <img src="common/assets/icons/edit-find.png" alt="" />
       </button>
     </div>
-
-    <details id="search-tags">
-      <summary>{{FILTER_BY_TAGS_LABEL}}</summary>
-      <div
-        id="search-tag-options"
-        role="group"
-        aria-label="{{FILTER_BY_TAGS_LABEL}}"
-      ></div>
-    </details>
 
     <p id="search-status" role="status" aria-live="polite" hidden></p>
 

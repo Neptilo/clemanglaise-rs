@@ -100,7 +100,19 @@
   background-color: var(--input-bg);
 }
 
-.tag-filter-option input {
+/* The box of a tag option, wherever a tag list is drawn: the quiz's popover, the
+   editor's tag field and the search filter share it. They differ in how they lay
+   their own lines out — the quiz and the editor keep a name on one line, the
+   search filter folds it — so only what all three agree on lives here. */
+.tag-filter-option input[type="checkbox"] {
+  /* A checkbox is not the flexible field the surrounding form styles make of an
+     input: without this it stretches to the width of the row and the name is
+     pushed to the far edge. */
+  flex: 0 0 auto;
+  width: auto;
+  min-width: auto;
+  margin: 0;
+  padding: 0;
   accent-color: var(--color-accent);
   cursor: pointer;
 }

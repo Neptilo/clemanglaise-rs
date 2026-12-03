@@ -15,6 +15,7 @@
 .word-search-bar {
   display: flex;
   gap: 0.5rem;
+  align-items: stretch;
 }
 
 .word-search-bar input {
@@ -61,19 +62,30 @@
   outline-offset: 2px;
 }
 
-/* The filter sits on its own line and takes the width it needs, so a long tag
-   name is readable instead of being clipped to the summary's own text. */
+/* The filter shares the search line, between the field and the icon, and the
+   panel it opens is sized from it rather than from a width of its own: a menu
+   wider or narrower than the control that opened it reads as a separate box
+   that happens to sit nearby. */
 #search-tags {
   position: relative;
-  display: block;
-  width: 100%;
-  max-width: 32rem;
-  margin: 0.6rem 0 0;
+  flex: 0 0 auto;
+  /* Wide enough for a tag name to be read, narrow enough to leave the field the
+     larger share of the line in a small window. */
+  width: clamp(9rem, 30%, 16rem);
+  margin: 0;
   color: var(--input-text);
 }
 
 #search-tags summary {
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 2.9rem;
   padding: 0.55rem 0.75rem;
+  /* A very long label is clipped with an ellipsis instead of widening the bar
+     past the field it is meant to help fill. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
   border: 1px solid var(--input-border);
   border-radius: 4px;
@@ -105,26 +117,47 @@
 
 #search-tag-options .tag-filter-option {
   display: flex;
-  align-items: center;
+  /* A wrapped name makes the option several lines tall; the box stays on the
+     first one, where the reader starts, instead of floating in the middle. */
+  align-items: flex-start;
   gap: 0.5rem;
   padding: 0.45rem 0.75rem;
   cursor: pointer;
-  /* A long tag name wraps rather than being cut off. */
+  /* A long tag name wraps rather than being cut off. The shared option rule
+     keeps its own line for the quiz's popover, whose width is fixed by the
+     screen; here the panel is as wide as the filter, so a name has to fold. */
+  white-space: normal;
   overflow-wrap: anywhere;
 }
 
 #search-tag-options .tag-filter-option input {
-  flex: 0 0 auto;
-  width: auto;
-  min-width: auto;
-  margin: 0;
-  padding: 0;
-  accent-color: var(--color-accent);
-  cursor: pointer;
+  /* Its box is shared; only the offset keeping it on the first line is local. */
+  margin-top: 0.2rem;
 }
 
 #search-tag-options .tag-filter-option:hover {
   background: var(--input-bg);
+}
+
+/* Three controls do not share a narrow line: the field keeps the width, and the
+   filter and the icon stay beside each other below it. */
+@media (max-width: 600px) {
+  .word-search-bar {
+    flex-wrap: wrap;
+  }
+
+  .word-search-bar input {
+    flex: 1 1 100%;
+  }
+
+  #search-tags {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  #search-tags summary {
+    width: 100%;
+  }
 }
 
 #search-status {
@@ -387,15 +420,6 @@
   gap: 8px;
   padding: 6px 10px;
   white-space: nowrap;
-  cursor: pointer;
-}
-
-#word-tags .tag-filter-option input {
-  width: auto;
-  min-width: auto;
-  margin: 0;
-  padding: 0;
-  accent-color: var(--color-accent);
   cursor: pointer;
 }
 
