@@ -60,23 +60,4 @@ function renderVocabTests(tests, quizPage = 'quiz.php', remote = true) {
   if (typeof onresize === 'function') {
     onresize();
   }
-
-  updateFlagLayout();
 }
-
-function updateFlagLayout() {
-  const landscape = window.innerWidth > window.innerHeight;
-  document.querySelectorAll('.language-button').forEach(btn => {
-    btn.classList.toggle('landscape', landscape);
-    btn.classList.toggle('portrait', !landscape);
-  });
-}
-
-// Re-apply flag layout on resize
-(function () {
-  const originalOnresize = window.onresize;
-  window.onresize = function (event) {
-    if (originalOnresize) originalOnresize(event);
-    updateFlagLayout();
-  };
-})();
