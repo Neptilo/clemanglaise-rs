@@ -49,6 +49,10 @@ function resize(node) {
             kid.style.width = cell_size + 'px';
             kid.style.height = cell_size + 'px';
         }
+        // The label and its flag are sized in `em`, so a tile too small for the
+        // text at body size must publish its size for the stylesheet to scale
+        // them. A fixed font size overflows a 90px tile on a narrow phone.
+        node.style.setProperty('--tile-cell-size', cell_size + 'px');
     }
 }
 
@@ -58,13 +62,17 @@ var ul = document.getElementsByTagName('ul')[0];
 // flow: its height must be the space left under whatever the page shows above
 // it (a heading, the online/offline switch), not the whole viewport.
 function fitToViewport() {
-    var margin = 32;
     var bodyStyle = getComputedStyle(document.body);
     var contentWidth =
         document.body.clientWidth -
         parseFloat(bodyStyle.paddingLeft) -
         parseFloat(bodyStyle.paddingRight);
-    ul.style.width = contentWidth - 2 * margin + 'px';
+    // The grid keeps a gutter on both sides. Subtracting it from the width
+    // alone put all of it on the right, and a narrow screen cannot spare 32px
+    // anyway: the gutter shrinks with the width and is then split evenly.
+    var gutter = Math.min(32, contentWidth * 0.04);
+    ul.style.width = contentWidth - 2 * gutter + 'px';
+    ul.style.marginLeft = gutter + 'px';
     // The page also ends with the body's bottom padding, so the grid may only
     // claim what is left once that padding and the margin are accounted for.
     var top = ul.getBoundingClientRect().top + window.scrollY;
@@ -72,7 +80,7 @@ function fitToViewport() {
         window.innerHeight -
         top -
         parseFloat(bodyStyle.paddingBottom) -
-        margin;
+        gutter;
     ul.style.height = Math.max(available, 0) + 'px';
     resize(ul);
 }
