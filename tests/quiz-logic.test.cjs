@@ -130,11 +130,11 @@ test("a Russian transcription tolerates the letters that have two spellings", ()
     // on the same Cyrillic word.
     assert.equal(checkAnswer("borshch", "борщ", "ru"), true);
     assert.equal(checkAnswer("boršč", "борщ", "ru"), true);
-    // "й" is "y" in BGN/PCGN and "j" in ISO 9; at the end of a word it may also
-    // be left out entirely.
+    // "й" is "y" in BGN/PCGN and "j" in ISO 9, so both spellings agree; leaving
+    // it out does not, since that would also accept "да" for "дай".
     assert.equal(checkAnswer("moy", "мой", "ru"), true);
     assert.equal(checkAnswer("moj", "мой", "ru"), true);
-    assert.equal(checkAnswer("mo", "мой", "ru"), true);
+    assert.equal(checkAnswer("mo", "мой", "ru"), false);
     // "ы" stays a vowel of its own: it is not interchangeable with "и".
     assert.equal(checkAnswer("my", "мы", "ru"), true);
     assert.equal(checkAnswer("mi", "мы", "ru"), false);
@@ -144,14 +144,18 @@ test("a Russian transcription tolerates the letters that have two spellings", ()
     assert.equal(checkAnswer("menya zovut", "меня зовут", "ru"), true);
 });
 
-test("a Russian transcription keeps й where it stands inside a word", () => {
-    // Only a word-final "й" may be left out; anywhere else it is a consonant
-    // that separates two syllables, so dropping it would merge two words.
+test("a Russian transcription never drops a й", () => {
+    // "й" separates two syllables wherever it stands, so leaving it out would
+    // merge words that are stored apart.
     assert.equal(checkAnswer("mayka", "майка", "ru"), true);
     assert.equal(checkAnswer("maka", "майка", "ru"), false);
-    // "мои" keeps its own "й", so it is not the same word as "мой".
+    // "мои" and "мой" are different words, and stay different.
     assert.equal(checkAnswer("moi", "мои", "ru"), true);
     assert.equal(checkAnswer("moi", "мой", "ru"), false);
+    // A final "й" is no exception: "да" and "дай" are a pair whose only
+    // difference is that letter.
+    assert.equal(checkAnswer("da", "да", "ru"), true);
+    assert.equal(checkAnswer("da", "дай", "ru"), false);
 });
 
 test("a Russian transcription reads a digraph before its first letter", () => {

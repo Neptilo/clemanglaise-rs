@@ -318,9 +318,8 @@ const LATIN_CYRILLIC = new RegExp(
  * spaces, punctuation, capital letters and an apostrophe stand for a sign the
  * player may leave out.
  *
- * A final "й" is dropped too: it carries hardly any contrast of its own, and a
- * player who writes "moy" for "мой" should not be marked wrong for it. Every
- * other "й" stays, so "мои" and "мой" remain different words.
+ * Every "й" stays, a final one included: dropping it merged words that are
+ * stored separately ("да" and "дай" both became "da").
  * @param {string} string - Russian text, or a transcription of it
  * @returns {string} The canonical transcription
  */
@@ -328,11 +327,7 @@ function standardizeRussianAnswer(string) {
     const lowered = ampersandUnescape(string).toLowerCase();
     const letters = lowered.match(RUSSIAN_LETTER);
     if (!letters) return "";
-
-    return letters
-        .filter((letter, index) => !(letter === "й" && index === letters.length - 1))
-        .map((letter) => RUSSIAN_LATIN.get(letter) ?? "")
-        .join("");
+    return letters.map((letter) => RUSSIAN_LATIN.get(letter) ?? "").join("");
 }
 
 // Where a "y" sits decides whether it is a "ы" or a "й", since Russian never
