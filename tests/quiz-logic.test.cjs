@@ -138,6 +138,41 @@ test("a Russian transcription tolerates the letters that have two spellings", ()
     // "ы" stays a vowel of its own: it is not interchangeable with "и".
     assert.equal(checkAnswer("my", "мы", "ru"), true);
     assert.equal(checkAnswer("mi", "мы", "ru"), false);
+    // ISO 9 writes the iotised vowels with "j", which is one Latin letter where
+    // BGN/PCGN uses two, so both spellings of the same word must land together.
+    assert.equal(checkAnswer("menja zovut", "меня зовут", "ru"), true);
+    assert.equal(checkAnswer("menya zovut", "меня зовут", "ru"), true);
+});
+
+test("a Russian transcription keeps й where it stands inside a word", () => {
+    // Only a word-final "й" may be left out; anywhere else it is a consonant
+    // that separates two syllables, so dropping it would merge two words.
+    assert.equal(checkAnswer("mayka", "майка", "ru"), true);
+    assert.equal(checkAnswer("maka", "майка", "ru"), false);
+    // "мои" keeps its own "й", so it is not the same word as "мой".
+    assert.equal(checkAnswer("moi", "мои", "ru"), true);
+    assert.equal(checkAnswer("moi", "мой", "ru"), false);
+});
+
+test("a Russian transcription reads a digraph before its first letter", () => {
+    // "ch" is one Cyrillic letter, not "c" followed by "h": a table listed
+    // letter by letter would read "vecher" as "vetskher" and reject the word.
+    assert.equal(checkAnswer("vecher", "вечер", "ru"), true);
+    assert.equal(checkAnswer("chelovek", "человек", "ru"), true);
+    assert.equal(checkAnswer("ruchka", "ручка", "ru"), true);
+    // The same precedence applies to every digraph the table holds.
+    assert.equal(checkAnswer("shchuka", "щука", "ru"), true);
+    assert.equal(checkAnswer("tsvet", "цвет", "ru"), true);
+});
+
+test("a Russian transcription accepts BGN/PCGN for э as well as ISO 9", () => {
+    // BGN/PCGN writes "э" as "e" like "е", so a player typing plain ASCII must
+    // match; ISO 9 writes "è", which must reduce to the same letter.
+    assert.equal(checkAnswer("eto", "это", "ru"), true);
+    assert.equal(checkAnswer("èto", "это", "ru"), true);
+    // "e" stays the transcription of "е" as well, since the two Cyrillic
+    // letters collapse onto one Latin one.
+    assert.equal(checkAnswer("vecher", "вечер", "ru"), true);
 });
 
 test("a Russian transcription still rejects a different word", () => {

@@ -274,10 +274,9 @@ const RUSSIAN_LETTER_SPELLINGS = [
     ["ж", ["zh", "ž"]], ["х", ["kh", "h"]], ["ц", ["ts", "c"]],
     ["ч", ["ch", "č"]], ["ш", ["sh", "š"]],
     ["а", ["a"]], ["б", ["b"]], ["в", ["v"]], ["г", ["g"]], ["д", ["d"]],
-    ["е", ["e"]], ["з", ["z"]], ["и", ["i"]], ["к", ["k"]], ["л", ["l"]],
+    ["е", ["e"]], ["э", ["e", "è"]], ["з", ["z"]], ["и", ["i"]], ["к", ["k"]], ["л", ["l"]],
     ["м", ["m"]], ["н", ["n"]], ["о", ["o"]], ["п", ["p"]], ["р", ["r"]],
     ["с", ["s"]], ["т", ["t"]], ["у", ["u"]], ["ф", ["f"]],
-    ["э", ["è"]],
 ];
 
 // The signs are silent, so they carry nothing in a comparison and are dropped
@@ -292,13 +291,18 @@ const LATIN_VOWELS = "aeiou";
 // A Cyrillic letter to the spelling that transcribes it back, derived from the
 // table above. "ы" and "й" are absent on purpose: both are typed "y", so they
 // are read from context in `latinToCyrillic`.
-const RUSSIAN_LATIN = new Map(
-    RUSSIAN_LETTER_SPELLINGS.map(([letter, spellings]) => [letter, spellings[0]])
-);
+const RUSSIAN_LATIN = new Map([
+    ...RUSSIAN_LETTER_SPELLINGS.map(([letter, spellings]) => [letter, spellings[0]]),
+    ["й", "y"],
+    ["ы", "y"],
+]);
 
+// Longest spelling first, and the order is load-bearing: an alternation takes
+// the first branch that matches, so a table listed letter by letter would read
+// "ch" as "c" then "h" and turn "vecher" into "vetskher".
 const LATIN_CYRILLIC_PAIRS = RUSSIAN_LETTER_SPELLINGS.flatMap(
     ([letter, spellings]) => spellings.map((spelling) => [spelling, letter])
-);
+).sort(([a], [b]) => b.length - a.length);
 
 // "j" and "y" need a look at their surroundings, so they are matched here and
 // read below rather than mapped through the table.
