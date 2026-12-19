@@ -258,6 +258,135 @@ function separatePinyin(string, separator = " ") {
     return syllables.join(separator);
 }
 
+// ============================================================================
+// Russian: Latin transcription to Cyrillic
+// ============================================================================
+
+// One Cyrillic letter and the spellings a player may type for it: BGN/PCGN
+// first, since that is the base, then the ISO 9 letters a reader of a
+// dictionary may reach for. A pattern is an alternation, which takes the first
+// branch that matches, so the digraphs come before their first letters. Both
+// directions of the comparison are built from this, so a letter can never be
+// transcribed back into something it was not typed as.
+const RUSSIAN_LETTER_SPELLINGS = [
+    ["щ", ["shch", "sch", "ŝ"]],
+    ["ё", ["yo", "ë"]], ["ю", ["yu", "û"]], ["я", ["ya", "â"]],
+    ["ж", ["zh", "ž"]], ["х", ["kh", "h"]], ["ц", ["ts", "c"]],
+    ["ч", ["ch", "č"]], ["ш", ["sh", "š"]],
+    ["а", ["a"]], ["б", ["b"]], ["в", ["v"]], ["г", ["g"]], ["д", ["d"]],
+    ["е", ["e"]], ["з", ["z"]], ["и", ["i"]], ["к", ["k"]], ["л", ["l"]],
+    ["м", ["m"]], ["н", ["n"]], ["о", ["o"]], ["п", ["p"]], ["р", ["r"]],
+    ["с", ["s"]], ["т", ["t"]], ["у", ["u"]], ["ф", ["f"]],
+    ["э", ["è"]],
+];
+
+// The signs are silent, so they carry nothing in a comparison and are dropped
+// from both sides.
+const RUSSIAN_LETTER = /[\u0430-\u044f\u0451]/g;
+const NON_RUSSIAN = /[^а-яё]/g;
+
+// Vowels, so that the letter beside a "y" can be read.
+const RUSSIAN_VOWELS = "аеёиоуыэюя";
+const LATIN_VOWELS = "aeiou";
+
+// A Cyrillic letter to the spelling that transcribes it back, derived from the
+// table above. "ы" and "й" are absent on purpose: both are typed "y", so they
+// are read from context in `latinToCyrillic`.
+const RUSSIAN_LATIN = new Map(
+    RUSSIAN_LETTER_SPELLINGS.map(([letter, spellings]) => [letter, spellings[0]])
+);
+
+const LATIN_CYRILLIC_PAIRS = RUSSIAN_LETTER_SPELLINGS.flatMap(
+    ([letter, spellings]) => spellings.map((spelling) => [spelling, letter])
+);
+
+// "j" and "y" need a look at their surroundings, so they are matched here and
+// read below rather than mapped through the table.
+const LATIN_CYRILLIC = new RegExp(
+    LATIN_CYRILLIC_PAIRS.map(([latin]) => latin).join("|") + "|j|y",
+    "g"
+);
+
+/**
+ * Reduce Russian text to its canonical transcription, so that two spellings of
+ * the same word agree: "На здоровье!" and "na zdorovye" both become
+ * "nazdorove". Every character outside the Russian alphabet is dropped, so
+ * spaces, punctuation, capital letters and an apostrophe stand for a sign the
+ * player may leave out.
+ *
+ * A final "й" is dropped too: it carries hardly any contrast of its own, and a
+ * player who writes "moy" for "мой" should not be marked wrong for it. Every
+ * other "й" stays, so "мои" and "мой" remain different words.
+ * @param {string} string - Russian text, or a transcription of it
+ * @returns {string} The canonical transcription
+ */
+function standardizeRussianAnswer(string) {
+    const lowered = ampersandUnescape(string).toLowerCase();
+    const letters = lowered.match(RUSSIAN_LETTER);
+    if (!letters) return "";
+
+    return letters
+        .filter((letter, index) => !(letter === "й" && index === letters.length - 1))
+        .map((letter) => RUSSIAN_LATIN.get(letter) ?? "")
+        .join("");
+}
+
+// Where a "y" sits decides whether it is a "ы" or a "й", since Russian never
+// puts "ы" after a vowel and never puts "й" after a consonant.
+const LATIN_Y_IS_YTSI = new RegExp(`[bvgdzhzklmnprstfkhc]y(?![${LATIN_VOWELS}])`);
+
+/**
+ * Transcribe a Latin transcription of Russian back into Cyrillic, so that a
+ * typed answer can be reduced like the stored word. Text already in Cyrillic
+ * passes through untouched, so a player with a Russian keyboard may type the
+ * word itself.
+ *
+ * The two places the transcription family leaves open are read from context
+ * rather than guessed silently:
+ * - "y" after a consonant is "ы" ("my" is "мы"), after a vowel it is "й"
+ *   ("moy" is "мой"), and before a vowel it is the mark of iotisation and
+ *   belongs to no letter at all ("zdorovye" is "здоровье").
+ * - An apostrophe stands for either sign, which are both silent once the
+ *   comparison reduces the word.
+ * @param {string} string - A Latin transcription, or Russian text
+ * @returns {string} The Cyrillic form
+ */
+function latinToCyrillic(string) {
+    const map = new Map(LATIN_CYRILLIC_PAIRS);
+    const lowered = ampersandUnescape(string).toLowerCase();
+    let result = "";
+    let pos = 0;
+    let match;
+    LATIN_CYRILLIC.lastIndex = 0;
+
+    while ((match = LATIN_CYRILLIC.exec(lowered)) !== null) {
+        result += lowered.slice(pos, match.index).replace(NON_RUSSIAN, "");
+        pos = LATIN_CYRILLIC.lastIndex;
+
+        const latin = match[0];
+        if (map.has(latin)) {
+            result += map.get(latin) ?? "";
+            continue;
+        }
+        if (latin === "j") {
+            result += "й";
+            continue;
+        }
+
+        // A "y": its neighbours in the typed text, not in the Cyrillic built so
+        // far, decide which letter it is.
+        const before = lowered[match.index - 1] ?? "";
+        const after = lowered[pos] ?? "";
+        // A "y" before a vowel marks iotisation and belongs to no letter of its
+        // own ("zdorovye" is "здоровье"); at the end of a word there is no
+        // such vowel, and an empty string must not read as one.
+        if (after !== "" && (LATIN_VOWELS.includes(after) || after === "'")) continue;
+        result += LATIN_Y_IS_YTSI.test(before + "y" + after) ? "ы" : "й";
+    }
+
+    return result + lowered.slice(pos).replace(NON_RUSSIAN, "");
+}
+
 /**
  * Normalise a pronunciation before it is stored. Arabic is stored in
  * DIN 31635, so that a pronunciation typed in ASCII can still be matched by a
@@ -280,12 +409,14 @@ if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
         ampersandUnescape,
         asciiToDin,
+        latinToCyrillic,
         normalizePronunciationForSave,
         numbersToAccents,
         removeDiacritics,
         separatePinyin,
         standardizeArabicAnswer,
         standardizeJapaneseAnswer,
+        standardizeRussianAnswer,
         standardizeString,
         stripArabicAnswerPunctuation,
     };

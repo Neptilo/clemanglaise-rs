@@ -19,7 +19,9 @@ const textUtils =
               numbersToAccents: globalThis.numbersToAccents,
               separatePinyin: globalThis.separatePinyin,
               standardizeArabicAnswer: globalThis.standardizeArabicAnswer,
+              latinToCyrillic: globalThis.latinToCyrillic,
               standardizeJapaneseAnswer: globalThis.standardizeJapaneseAnswer,
+              standardizeRussianAnswer: globalThis.standardizeRussianAnswer,
               standardizeString: globalThis.standardizeString,
               stripArabicAnswerPunctuation:
                   globalThis.stripArabicAnswerPunctuation,
@@ -198,6 +200,7 @@ const STORED_ANSWER_NORMALISERS = {
             textUtils.standardizeArabicAnswer(answer)
         ),
     ja: (answer) => textUtils.standardizeJapaneseAnswer(answer),
+    ru: (answer) => textUtils.standardizeRussianAnswer(answer),
     zh: (answer) =>
         textUtils.separatePinyin(answer.toLowerCase()),
 };
@@ -216,6 +219,14 @@ function standardizePlayerAnswer(answer, language) {
     if (language === "ar") {
         return STORED_ANSWER_NORMALISERS.ar(
             textUtils.asciiToDin(answer, false)
+        );
+    }
+    // Russian is answered with the Cyrillic word, so a Latin answer is
+    // transcribed into Cyrillic first; both sides then reduce to the same
+    // canonical transcription. Text already in Cyrillic passes through.
+    if (language === "ru") {
+        return STORED_ANSWER_NORMALISERS.ru(
+            textUtils.latinToCyrillic(answer)
         );
     }
     // Chinese tone numbers are part of the typed form, so they are converted

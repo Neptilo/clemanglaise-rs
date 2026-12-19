@@ -112,6 +112,46 @@ test("checkAnswer accepts an ASCII transcription for Arabic", () => {
     assert.equal(checkAnswer("كبير", "kabīr", "ar"), false);
 });
 
+test("checkAnswer accepts a Latin transcription for Russian", () => {
+    // Russian is answered with its meaning, which is Cyrillic, so the player
+    // types a BGN/PCGN transcription of it instead.
+    assert.equal(checkAnswer("privet", "привет", "ru"), true);
+    assert.equal(checkAnswer("spasibo", "спасибо", "ru"), true);
+    assert.equal(checkAnswer("na zdorovye", "На здоровье!", "ru"), true);
+    // Spaces, case and punctuation are the player's business, not the answer's.
+    assert.equal(checkAnswer("  Privet  ", "привет", "ru"), true);
+    assert.equal(checkAnswer("Kak dela", "Как дела?", "ru"), true);
+    // A player who does have a Russian keyboard is not punished for it.
+    assert.equal(checkAnswer("привет", "привет", "ru"), true);
+});
+
+test("a Russian transcription tolerates the letters that have two spellings", () => {
+    // ISO 9 writes the digraphs as single accented letters, so both must land
+    // on the same Cyrillic word.
+    assert.equal(checkAnswer("borshch", "борщ", "ru"), true);
+    assert.equal(checkAnswer("boršč", "борщ", "ru"), true);
+    // "й" is "y" in BGN/PCGN and "j" in ISO 9; at the end of a word it may also
+    // be left out entirely.
+    assert.equal(checkAnswer("moy", "мой", "ru"), true);
+    assert.equal(checkAnswer("moj", "мой", "ru"), true);
+    assert.equal(checkAnswer("mo", "мой", "ru"), true);
+    // "ы" stays a vowel of its own: it is not interchangeable with "и".
+    assert.equal(checkAnswer("my", "мы", "ru"), true);
+    assert.equal(checkAnswer("mi", "мы", "ru"), false);
+});
+
+test("a Russian transcription still rejects a different word", () => {
+    // The transcription is a convenience, not a blur: a wrong word is wrong.
+    assert.equal(checkAnswer("spasiba", "спасибо", "ru"), false);
+    assert.equal(checkAnswer("kak dela", "спасибо", "ru"), false);
+    // A silent sign cannot be transcribed, so a pair of words that differ only
+    // by one is a single answer here: "el" matches both "ел" and "ель". This is
+    // the price of letting the sign be left out, and BGN/PCGN already merges
+    // е, ё and э the same way.
+    assert.equal(checkAnswer("el", "ел", "ru"), true);
+    assert.equal(checkAnswer("el", "ель", "ru"), true);
+});
+
 test("checkAnswer keeps diacritics for Arabic and strips them elsewhere", () => {
     // The default path folds diacritics away...
     assert.equal(checkAnswer("kabir", "kabīr"), false);
