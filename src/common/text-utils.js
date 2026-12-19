@@ -281,11 +281,10 @@ const RUSSIAN_LETTER_SPELLINGS = [
 
 // The signs are silent, so they carry nothing in a comparison and are dropped
 // from both sides.
-const RUSSIAN_LETTER = /[\u0430-\u044f\u0451]/g;
+const RUSSIAN_LETTER = /[а-яё]/g;
 const NON_RUSSIAN = /[^а-яё]/g;
 
 // Vowels, so that the letter beside a "y" can be read.
-const RUSSIAN_VOWELS = "аеёиоуыэюя";
 const LATIN_VOWELS = "aeiou";
 
 // A Cyrillic letter to the spelling that transcribes it back, derived from the
@@ -300,16 +299,16 @@ const RUSSIAN_LATIN = new Map([
 // Longest spelling first, and the order is load-bearing: an alternation takes
 // the first branch that matches, so a table listed letter by letter would read
 // "ch" as "c" then "h" and turn "vecher" into "vetskher".
-const LATIN_CYRILLIC_PAIRS = RUSSIAN_LETTER_SPELLINGS.flatMap(
-    ([letter, spellings]) => spellings.map((spelling) => [spelling, letter])
-).sort(([a], [b]) => b.length - a.length);
+const LATIN_CYRILLIC_MAP = new Map(
+    RUSSIAN_LETTER_SPELLINGS.flatMap(([letter, spellings]) =>
+        spellings.map((spelling) => [spelling, letter])
+    ).sort(([a], [b]) => b.length - a.length)
+);
 
 // "j" and "y" need a look at their surroundings, so they are matched here and
-// read below rather than mapped through the table.
-const LATIN_CYRILLIC = new RegExp(
-    LATIN_CYRILLIC_PAIRS.map(([latin]) => latin).join("|") + "|j|y",
-    "g"
-);
+// read below rather than mapped through the table. The branches come from the
+// map's keys, so the pattern cannot drift from what it looks up.
+const LATIN_CYRILLIC = new RegExp([...LATIN_CYRILLIC_MAP.keys()].join("|") + "|j|y", "g");
 
 /**
  * Reduce Russian text to its canonical transcription, so that two spellings of
@@ -351,7 +350,6 @@ const LATIN_Y_IS_YTSI = new RegExp(`[bvgdzhzklmnprstfkhc]y(?![${LATIN_VOWELS}])`
  * @returns {string} The Cyrillic form
  */
 function latinToCyrillic(string) {
-    const map = new Map(LATIN_CYRILLIC_PAIRS);
     const lowered = ampersandUnescape(string).toLowerCase();
     let result = "";
     let pos = 0;
@@ -363,8 +361,9 @@ function latinToCyrillic(string) {
         pos = LATIN_CYRILLIC.lastIndex;
 
         const latin = match[0];
-        if (map.has(latin)) {
-            result += map.get(latin) ?? "";
+        const cyrillic = LATIN_CYRILLIC_MAP.get(latin);
+        if (cyrillic) {
+            result += cyrillic;
             continue;
         }
         if (latin === "j") {
