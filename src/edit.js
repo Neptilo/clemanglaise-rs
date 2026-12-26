@@ -75,6 +75,7 @@ async function initialize() {
 async function initializeSearch() {
     // The local list belongs to whoever runs the app; an online list is
     // written only by its administrator, so other readers search it read-only.
+    await window.clemAuthReady;
     const authSession = window.ClemAuth.getSharedAuthSession();
     let canEdit = !remote;
     const controller = installWordSearch({

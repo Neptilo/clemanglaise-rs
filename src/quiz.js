@@ -58,6 +58,7 @@ async function initQuiz() {
     searchWordsLink.hidden = false;
     addWordLink.title = 'Add a word';
     addWordLink.setAttribute('aria-label', 'Add a word');
+    await window.clemAuthReady;
     const authSession = window.ClemAuth.getSharedAuthSession();
     addWordLink.hidden = true;
     editCurrentWordButton.hidden = true;

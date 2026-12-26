@@ -7,8 +7,7 @@
   <link rel="stylesheet" href="clemanglaise.css">
 </head>
 <body>
-  <!-- Login corner in top-right -->
-  <div id="login-corner"></div>
+  <script src="auth-mount.js"></script>
 
   <h1>Choose your vocab test:</h1>
   <div class="switch-container">
@@ -24,10 +23,6 @@
   </div>
 
   <script src="common/render-vocab-tests.js"></script>
-  <script src="auth/client.js"></script>
-  <script src="auth/session.js"></script>
-  <script src="auth/ui/login-modal.js"></script>
-  <script src="auth/ui/login-corner.js"></script>
   <script>
       const invoke = window.__TAURI__.core.invoke;
       async function fetchVocabTests(remote) {
